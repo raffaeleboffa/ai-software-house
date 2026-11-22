@@ -1,0 +1,21 @@
+# AI Software House - radice del progetto (htdocs di XAMPP).
+# Solo public/ e' raggiungibile dal browser; il resto (.env, app, storage, workspace...) e' vietato.
+Options -Indexes
+
+<IfModule mod_authz_core.c>
+    <FilesMatch "^\.|\.(env|sql|md|log|json|lock|ini)$">
+        Require all denied
+    </FilesMatch>
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Cartelle interne e file nascosti: sempre 403
+    RewriteRule ^(app|config|database|storage|workspace|routes|scripts|tests|docs|vendor)(/|$) - [F,L]
+    RewriteRule (^|/)\. - [F,L]
+
+    # Tutto il resto viene servito da public/
+    RewriteCond %{REQUEST_URI} !(^|/)public/
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>

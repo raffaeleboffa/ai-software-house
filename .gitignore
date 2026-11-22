@@ -1,0 +1,13 @@
+.env
+/vendor/
+/storage/logs/*
+/storage/cache/*
+/storage/temporary/*
+/storage/sessions/*
+/workspace/*
+!/storage/logs/.gitkeep
+!/storage/sessions/.gitkeep
+!/workspace/.gitkeep
+!/storage/cache/.gitkeep
+!/storage/temporary/.gitkeep
+.phpunit.result.cache
