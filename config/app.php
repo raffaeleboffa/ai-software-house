@@ -10,6 +10,6 @@ return [
     'url'            => Env::get('APP_URL', 'http://localhost:8080'),
     'base_path'      => rtrim((string) Env::get('APP_BASE_PATH', ''), '/'),
     'timezone'       => Env::get('APP_TIMEZONE', 'UTC'),
-    'version'        => '0.8.1',
+    'version'        => '0.9.2',
     'max_body_bytes' => 1048576,
 ];

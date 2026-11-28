@@ -1,7 +1,7 @@
 # AI Software House
 
 Piattaforma PHP 8.2+ + MySQL/MariaDB in cui agenti AI specializzati collaborano allo sviluppo software.
-Stato attuale: **Fase 5 (Workspace) + orchestrazione + piattaforma**. Guida completa: **GUIDA.md**. - vedi `docs/STATUS.md`.
+Stato attuale: **0.9.0 — Fase 5 (Workspace) + orchestrazione + piattaforma**. Cosa manca: **docs/ROADMAP.md**. Guida completa: **GUIDA.md**. - vedi `docs/STATUS.md`.
 
 ## Installazione su XAMPP (nessun terminale)
 

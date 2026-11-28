@@ -16,7 +16,7 @@
 <section class="block" aria-labelledby="tasks-title">
   <h2 id="tasks-title">Task</h2>
   <div class="tablewrap"><table id="tasks"><thead><tr><th>#</th><th>Task</th><th>Agente</th><th>Stato</th><th>Dipende da</th><th>Tent.</th><th></th></tr></thead><tbody></tbody></table></div>
-  <details class="more"><summary>Aggiungi un task a mano</summary>
+  <details class="more"><summary>Aggiungi un task a mano (anche a progetto concluso: lo riapre)</summary>
     <form id="task-form" class="grid" novalidate>
       <label class="wide">Titolo<input name="title" maxlength="190" required></label>
       <label class="wide">Descrizione<textarea name="description" rows="4" required></textarea></label>
@@ -35,6 +35,10 @@
   <p id="td-meta" class="hint"></p>
   <p id="td-error" class="error" hidden></p>
   <div class="row" id="td-actions"></div>
+  <details id="manual-plan" class="more" hidden><summary>Incolla un piano JSON a mano</summary>
+    <textarea id="manual-plan-text" rows="8" class="mono" aria-label="Piano in formato JSON" placeholder='{"summary":"...","tasks":[...]}'></textarea>
+    <div class="row"><button type="button" id="manual-plan-btn" class="primary flat small">Applica il piano</button></div>
+  </details>
   <h3>Risultato</h3>
   <pre id="td-result" class="result"></pre>
   <h3>Tentativi e registro</h3>
@@ -48,7 +52,14 @@
   <form id="chat-form" class="row" novalidate>
     <input name="message" id="chat-input" maxlength="5000" placeholder="Scrivi al Project Manager" aria-label="Messaggio" class="grow">
     <button type="submit" class="primary flat" id="chat-btn">Invia</button>
+    <button type="button" class="secondary" id="change-btn">Chiedi modifiche al PM</button>
   </form>
+</section>
+
+<section class="block" aria-labelledby="prop-title">
+  <h2 id="prop-title">Proposte del Project Manager</h2>
+  <p class="hint">Descrivi nella chat cosa non va o cosa vuoi migliorare e premi «Chiedi modifiche al PM»: propone i task necessari, anche a progetto concluso. Nessun task parte finché non approvi la proposta.</p>
+  <div id="proposals"></div>
 </section>
 
 <section class="block" aria-labelledby="comm-title">

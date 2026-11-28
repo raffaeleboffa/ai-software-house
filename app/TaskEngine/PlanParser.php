@@ -6,33 +6,107 @@ namespace App\TaskEngine;
 /** Estrae e valida il piano JSON prodotto dal Project Manager. Pura: testabile senza database. */
 final class PlanParser
 {
+    /** Primo oggetto JSON della risposta (scansione bilanciata, attenta alle stringhe). Se non si chiude, restituisce il resto. */
     public static function extractJson(string $text): ?string
     {
-        if (preg_match('/```(?:json)?\s*(\{.*\})\s*```/s', $text, $m) === 1) {
-            return $m[1];
+        if (preg_match('/\{\s*"(?:summary|tasks|skipped_phases)"/', $text, $m, PREG_OFFSET_CAPTURE) === 1) {
+            $start = (int) $m[0][1];
+        } else {
+            $start = strpos($text, '{');
+            if ($start === false) {
+                return null;
+            }
         }
-        $a = strpos($text, '{');
+        $depth = 0;
+        $inStr = false;
+        $n = strlen($text);
+        for ($i = $start; $i < $n; $i++) {
+            $c = $text[$i];
+            if ($inStr) {
+                if ($c === '\\') {
+                    $i++;
+                } elseif ($c === '"') {
+                    $inStr = false;
+                }
+                continue;
+            }
+            if ($c === '"') {
+                $inStr = true;
+            } elseif ($c === '{') {
+                $depth++;
+            } elseif ($c === '}' && --$depth === 0) {
+                return substr($text, $start, $i - $start + 1);
+            }
+        }
+        return substr($text, $start);
+    }
+
+    /** Candidati da provare: oggetto bilanciato, poi "dalla prima { all'ultima }". @return list<string> */
+    private static function candidates(string $text): array
+    {
+        $first = self::extractJson($text);
+        if ($first === null) {
+            return [];
+        }
+        $out = [$first];
+        $a = strpos($text, $first);
         $b = strrpos($text, '}');
-        return ($a !== false && $b !== false && $b > $a) ? substr($text, $a, $b - $a + 1) : null;
+        if ($a !== false && $b !== false && $b > $a) {
+            $wide = substr($text, $a, $b - $a + 1);
+            if ($wide !== $first) {
+                $out[] = $wide;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * @param list<string> $repairs riparazioni applicate (uscita)
+     * @return array<string,mixed>
+     * @throws PlanException
+     */
+    private static function decode(string $text, array &$repairs): array
+    {
+        $cands = self::candidates($text);
+        if ($cands === []) {
+            throw new PlanException(['Nessun oggetto JSON trovato nella risposta: rispondi con il piano in formato JSON.']);
+        }
+        $truncated = false;
+        foreach ($cands as $cand) {
+            $d = json_decode($cand, true, 512, JSON_INVALID_UTF8_SUBSTITUTE);
+            if (is_array($d)) {
+                return $d;
+            }
+            $r = JsonRepair::repair($cand);
+            $d = json_decode($r['json'], true, 512, JSON_INVALID_UTF8_SUBSTITUTE);
+            if (is_array($d) && !$r['truncated']) {
+                $repairs = $r['repairs'];
+                return $d;
+            }
+            $truncated = $truncated || $r['truncated'];
+        }
+        $c = $cands[0];
+        $len = mb_strlen($c);
+        throw new PlanException([
+            'JSON non valido (' . json_last_error_msg() . ').'
+            . ($truncated ? ' La risposta sembra TRONCATA (parentesi o virgolette non chiuse): il piano e\' troppo lungo, rendilo piu\' compatto (massimo 25 task, ogni descrizione sotto i 300 caratteri).' : '')
+            . " Lunghezza: {$len} caratteri. Inizio: \"" . mb_substr($c, 0, 100) . '" ... Fine: "' . mb_substr($c, max(0, $len - 100)) . '".'
+            . ' Errori tipici da evitare: virgolette doppie non escapate dentro le stringhe, a capo dentro le stringhe, commenti, virgole finali, testo prima o dopo il JSON.',
+        ]);
     }
 
     /**
      * @param list<string> $roleSlugs     ruoli con almeno un agente attivo
      * @param list<string> $planPhases    fasi ammesse nel piano
      * @param list<string> $requiredPhases fasi che devono comparire o essere motivate
-     * @return array{summary:string,skipped:list<array{phase:string,reason:string}>,tasks:list<array<string,mixed>>}
+     * @param list<int> $existingNumbers numeri dei task gia' esistenti a cui un nuovo task puo' fare riferimento con "#N" (richieste di modifica)
+     * @return array{summary:string,skipped:list<array{phase:string,reason:string}>,tasks:list<array<string,mixed>>,repairs:list<string>}
      * @throws PlanException
      */
-    public static function parse(string $text, array $roleSlugs, array $planPhases, array $requiredPhases, int $maxTasks = 40): array
+    public static function parse(string $text, array $roleSlugs, array $planPhases, array $requiredPhases, int $maxTasks = 40, array $existingNumbers = []): array
     {
-        $json = self::extractJson($text);
-        if ($json === null) {
-            throw new PlanException(['Nessun oggetto JSON trovato nella risposta.']);
-        }
-        $data = json_decode($json, true);
-        if (!is_array($data)) {
-            throw new PlanException(['JSON non valido: ' . json_last_error_msg() . '.']);
-        }
+        $repairs = [];
+        $data = self::decode($text, $repairs);
 
         $errors = [];
         $summary = is_string($data['summary'] ?? null) ? trim($data['summary']) : '';
@@ -105,9 +179,21 @@ final class PlanParser
                 $errors[] = "Task {$key}: depends_on deve essere un elenco.";
                 $deps = [];
             }
+            // "#N" = task GIA' ESISTENTE del progetto (solo nelle richieste di modifica); il resto sono chiavi del piano.
+            $depKeys = [];
+            $depExisting = [];
+            foreach ($deps as $d) {
+                $d = trim((string) $d);
+                if (preg_match('/^#(\d+)$/', $d, $mm) === 1) {
+                    $depExisting[] = (int) $mm[1];
+                } elseif ($d !== '') {
+                    $depKeys[] = $d;
+                }
+            }
             $tasks[] = [
                 'key' => $key, 'title' => $title, 'description' => $desc, 'role' => $role, 'phase' => $phase, 'priority' => $prio,
-                'depends_on' => array_values(array_unique(array_map('strval', $deps))), 'needs_approval' => ($t['needs_approval'] ?? false) === true,
+                'depends_on' => array_values(array_unique($depKeys)), 'depends_existing' => array_values(array_unique($depExisting)),
+                'needs_approval' => ($t['needs_approval'] ?? false) === true,
             ];
         }
 
@@ -120,7 +206,12 @@ final class PlanParser
                     $edges[] = [$t['key'], $d];
                 }
             }
-            if ($t['phase'] === 'review' && $t['depends_on'] === []) {
+            foreach ($t['depends_existing'] as $num) {
+                if (!in_array($num, $existingNumbers, true)) {
+                    $errors[] = "Task {$t['key']}: dipende dal task #{$num}, che non esiste nel progetto" . ($existingNumbers === [] ? ' (in un piano iniziale si dipende solo da altri task del piano, per chiave).' : '.');
+                }
+            }
+            if ($t['phase'] === 'review' && $t['depends_on'] === [] && $t['depends_existing'] === []) {
                 $errors[] = "Task {$t['key']}: un task di revisione deve dipendere dai task che revisiona.";
             }
         }
@@ -142,6 +233,6 @@ final class PlanParser
         if ($errors !== []) {
             throw new PlanException($errors);
         }
-        return ['summary' => mb_substr($summary, 0, 2000), 'skipped' => $skipped, 'tasks' => $tasks];
+        return ['summary' => mb_substr($summary, 0, 2000), 'skipped' => $skipped, 'tasks' => $tasks, 'repairs' => $repairs];
     }
 }

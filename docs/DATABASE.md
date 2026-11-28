@@ -34,3 +34,6 @@ Aggiunte le chiavi esterne verso `projects`/`tasks` su `ai_requests`, `ai_usage`
 `workspace_files` (un record per percorso; unicità senza distinzione di maiuscole come su Windows), `file_versions` (contenuto completo di ogni versione, operazione, autore agente/utente, task), `file_operations` (registro, anche dei rifiuti). I file reali stanno su disco in `workspace/project-N/source`; il database è la fonte per cronologia, confronto e ripristino.
 Scelte rispetto al prompt master: niente `file_chunks`/`file_checkpoints` (Fase 6) e versionamento interno al posto di Git.
 Permessi `workspace.write` concessi a Analista, Architect e Designer.
+
+## 0.9 (migrazione 009)
+`project_proposals` (richiesta, riassunto, piano JSON normalizzato, stato PENDING/APPROVED/REJECTED, chi ha creato/deciso e quando).

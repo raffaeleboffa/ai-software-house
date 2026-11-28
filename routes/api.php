@@ -94,6 +94,11 @@ return static function (Router $router): void {
     $router->post('/api/projects/{id}/pause', [ProjectController::class, 'pause'], ['auth', 'csrf', 'role:operator']);
     $router->post('/api/projects/{id}/resume', [ProjectController::class, 'resume'], ['auth', 'csrf', 'role:operator']);
     $router->post('/api/projects/{id}/cancel', [ProjectController::class, 'cancel'], ['auth', 'csrf', 'role:operator']);
+    $router->post('/api/projects/{id}/reopen', [ProjectController::class, 'reopen'], ['auth', 'csrf', 'role:operator']);
+    $router->post('/api/projects/{id}/change-request', [ProjectController::class, 'changeRequest'], ['auth', 'csrf', 'role:operator']);
+    $router->get('/api/projects/{id}/proposals', [ProjectController::class, 'proposals'], ['auth', 'role:operator']);
+    $router->post('/api/proposals/{id}/approve', [ProjectController::class, 'approveProposal'], ['auth', 'csrf', 'role:operator']);
+    $router->post('/api/proposals/{id}/reject', [ProjectController::class, 'rejectProposal'], ['auth', 'csrf', 'role:operator']);
     $router->delete('/api/projects/{id}', [ProjectController::class, 'delete'], ['auth', 'csrf', 'role:admin']);
     $router->post('/api/projects/{id}/chat', [ProjectController::class, 'chat'], ['auth', 'csrf', 'role:operator']);
     $router->get('/api/projects/{id}/messages', [ProjectController::class, 'messages'], ['auth', 'role:operator']);
@@ -107,6 +112,7 @@ return static function (Router $router): void {
     $router->post('/api/tasks/{id}/approve', [TaskController::class, 'approve'], ['auth', 'csrf', 'role:operator']);
     $router->post('/api/tasks/{id}/accept', [TaskController::class, 'accept'], ['auth', 'csrf', 'role:operator']);
     $router->post('/api/tasks/{id}/rerun', [TaskController::class, 'rerun'], ['auth', 'csrf', 'role:operator']);
+    $router->post('/api/tasks/{id}/apply-plan', [TaskController::class, 'applyPlan'], ['auth', 'csrf', 'role:operator']);
     $router->post('/api/tasks/{id}/extend-review', [TaskController::class, 'extendReview'], ['auth', 'csrf', 'role:operator']);
     $router->post('/api/tasks/{id}/reject', [TaskController::class, 'reject'], ['auth', 'csrf', 'role:operator']);
 

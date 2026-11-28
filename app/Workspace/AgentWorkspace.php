@@ -29,13 +29,14 @@ final class AgentWorkspace
             $t .= "\nEliminare un file: `@@@ DELETE percorso` (azione distruttiva: usala solo se serve davvero).\n";
         }
         if ($can('workspace.read')) {
-            $t .= "\nLeggere: `@@@ READ percorso` oppure `@@@ LIST cartella` (usa `.` per la radice). ";
+            $t .= "\nLeggere il CONTENUTO di un file: `@@@ READ percorso`. Elencare una sottocartella specifica: `@@@ LIST cartella`. "
+                . "L'elenco COMPLETO dei file del progetto e' GIA' riportato piu' sotto in \"File attualmente nel workspace\": NON richiederlo di nuovo con `@@@ LIST .` o `@@@ LIST` sulla radice, e' gia' li'. ";
         }
         if ($can('workspace.search')) {
             $t .= "Cercare: `@@@ SEARCH testo`. ";
         }
         if ($can('workspace.read') || $can('workspace.search')) {
-            $t .= "Il risultato ti viene restituito e puoi proseguire. Chiedi le letture da sole, SENZA scrivere file nella stessa risposta.\n";
+            $t .= "Il risultato ti viene restituito e puoi proseguire. Chiedi le letture da sole, SENZA scrivere file nella stessa risposta. Non richiedere mai due volte la stessa lettura: se non ti basta, passa a scrivere con le informazioni che hai.\n";
         }
         $t .= "\nRegole:\n- Percorsi relativi alla radice del progetto, senza `/` iniziale e senza `..`; solo lettere, numeri, `.`, `-`, `_`; estensioni consentite: " . implode(', ', PathGuard::EXTENSIONS) . ".\n"
             . "- Mai file nascosti (come .htaccess). Massimo 500 KB per file.\n"

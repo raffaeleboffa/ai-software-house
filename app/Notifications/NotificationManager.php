@@ -19,6 +19,7 @@ final class NotificationManager
         'TASK_AWAITING_APPROVAL' => ['APPROVAL_TASK', 'attention', 'Risultato da approvare'],
         'TASK_FAILED' => ['TASK_FAILED', 'problem', 'Task fallito'],
         'TASK_BLOCKED' => ['TASK_BLOCKED', 'problem', 'Task bloccato'],
+        'PROPOSAL_READY' => ['APPROVAL_PROPOSAL', 'attention', 'Proposta del PM da approvare'],
         'PROJECT_COMPLETED' => ['PROJECT_COMPLETED', 'info', 'Progetto completato'],
         'WORKER_RESTART_LIMIT' => ['WORKER_LIMIT', 'problem', 'Worker instabili'],
         'WORKER_RESTART_FAILED' => ['WORKER_FAILED', 'problem', 'Worker non riavviato'],

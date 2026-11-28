@@ -1,12 +1,11 @@
 # Stato del progetto
 
-- **Versione**: 0.8.1. Fasi 1-5 scritte; provate in parte sul progetto «Snake 3» (15 task completati, revisioni in corso).
+- **Versione**: 0.9.2. Fasi 1-5 scritte; provate in parte su più progetti reali («Snake 3», «2Italia»).
 - **Ambiente**: XAMPP (PHP 8.2, MariaDB/MySQL), uso locale, nessun terminale, nessun Docker, nessuna dipendenza esterna.
-- **Modifiche 0.8.1** (da un caso reale: screenshot e risultato del task #27 di «Snake 3»):
-  1. **Workspace «Forbidden»**: la pagina era su `/workspace`, indirizzo bloccato dal `.htaccess` perché coincide con la cartella fisica dei file. Ora è su `/files`.
-  2. **Revisione bloccata dopo i cicli massimi**: il revisore trattava come «bloccanti» anche questioni di stile (8 → 2 → 1 rilievi nei tre giri: stava convergendo). Ora: esito «modifiche» solo con rilievi bloccanti definiti con precisione; senza bloccanti = approvata con riserve; al programmatore vanno solo i bloccanti; la nuova revisione riceve i bloccanti precedenti; cicli 3; se si blocca ci sono **«Approva comunque (con riserve)»** e **«Avvia un altro ciclo di correzioni»**.
-  3. **Task #7-#10 completati senza scrivere file** (risultato «@@@ END», nessun evento di file aggiornati): un task di sviluppo o correzione ora deve scrivere almeno un file, altrimenti fallisce con l'inizio della risposta nel messaggio; le righe `@@@ END` orfane sono ignorate; la continuazione non riparte se il blocco è già chiuso e va a capo prima di un comando; risposta vuota al limite di token (modello di ragionamento) = blocco con spiegazione, non più «completato». Causa esatta non determinabile dai soli allegati: l'ipotesi più probabile è un modello che consuma i token in ragionamento.
-  4. **«Riesegui»** per i task già completati ma inutilizzabili (rispetta le dipendenze).
-- **Da fare dall'utente su «Snake 3»**: aggiornare, applicare gli aggiornamenti, poi **Riesegui** i task #7, #8, #9, #10 (nell'ordine), e valutare #14/#27 con «Approva comunque». Controllare in Workspace i file `js/*.js`.
-- **Verifica effettuata**: solo bilanciamento parentesi PHP e `node --check` sui JS; test unitari scritti (anche per i casi di questo giro), non eseguiti.
-- **Non ancora fatto**: Fase 6 (checkpoint/chunk, Context Manager completo), Fase 7 (dashboard completa), Fase 8 (esecuzione/test del codice), Fase 9; azioni del PM da chat; domande agente→agente; gestione utenti da interfaccia; avvisi su telefono/e-mail.
+- **Modifica 0.9.2** (da un caso reale: task #5 «Dati baseline e catalogo problemi», Business Analyst, fallito con l'intera risposta pari a `@@@ LIST .\n@@@ END`):
+  - **Causa**: l'agente ha richiesto l'elenco dei file del workspace con `@@@ LIST .`, anche se quell'elenco era già incluso per intero nel suo prompt (sezione "File attualmente nel workspace"); dopo aver ricevuto di nuovo lo stesso elenco ha continuato a chiederlo, usando tutti e 3 i giri di lettura disponibili senza mai scrivere il file richiesto, e il task è fallito senza output.
+  - **Correzione**: il protocollo ora dice esplicitamente all'agente che l'elenco è già fornito e di non richiederlo di nuovo; se nonostante questo l'agente chiede due volte di fila esattamente la stessa lettura, il sistema lo riconosce come un ciclo a vuoto e lo costringe a scrivere subito, senza concedere ulteriori giri (risparmiando anche una chiamata al modello, quindi tempo e token). La stessa istruzione forzata si applica anche all'ultimo giro disponibile in generale, non solo in caso di ripetizione.
+  - Non è una garanzia assoluta: un modello che ignora le istruzioni può ancora fallire il task, ma il comportamento è adesso quello corretto e più robusto possibile data la natura probabilistica dei modelli.
+- **Da fare dall'utente**: aggiornare (nessuna nuova migrazione) e premere «Riprova» sul task #5.
+- **Verifica effettuata**: solo bilanciamento parentesi PHP; nuovi test unitari per il riconoscimento delle letture ripetute, non eseguiti (nessun PHP/MySQL nel mio ambiente).
+- **Cosa manca per un sistema robusto**: vedi `docs/ROADMAP.md`.

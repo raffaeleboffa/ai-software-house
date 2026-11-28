@@ -171,15 +171,38 @@ final class TaskExecutor
 
         $in = 0;
         $out = 0;
-        $parsed = FileOpParser::parse($text);
+        // Qui il completion_status e' sempre COMPLETED (chi chiama ha gia' gestito OUTPUT_LIMIT_REACHED prima):
+        // un blocco senza "@@@ END" finale e' solo una dimenticanza del modello, non una risposta troncata.
+        $parsed = FileOpParser::parse($text, true);
+        foreach ($parsed['notes'] as $note) {
+            $this->tasks->addLog($id, 'info', $note);
+        }
         $rounds = 0;
         $maxRounds = (int) ($wf['max_tool_rounds'] ?? 3);
+        $prevReadsKey = null;
         while ($parsed['reads'] !== [] && $rounds < $maxRounds) {
             $rounds++;
             $this->tasks->addLog($id, 'info', "Letture del workspace richieste dall'agente (giro {$rounds}/{$maxRounds}): " . count($parsed['reads']));
             $reads = $aw->executeReads($pid, $parsed['reads'], $agent['permissions'], $budget);
-            $msg = $this->buildMessage($task, $project) . "\n\n## Risultato delle tue richieste di lettura (giro {$rounds}/{$maxRounds})\n" . $reads
-                . "\n\nProsegui il task. Se ti serve altro chiedilo (da solo, senza scrivere file), altrimenti produci ora il risultato finale e le scritture sui file con il protocollo.";
+
+            // Se l'agente richiede ESATTAMENTE le stesse letture del giro precedente, e' bloccato in un loop:
+            // non ha senso consumare un altro giro intero per la stessa domanda. Si forza subito la scrittura
+            // e non si concedono altri giri di lettura dopo questo.
+            $curReadsKey = self::readsSignature($parsed['reads']);
+            $looping = $curReadsKey !== null && $curReadsKey === $prevReadsKey;
+            $prevReadsKey = $curReadsKey;
+            $isLastRound = $looping || $rounds >= $maxRounds;
+
+            $instruction = $isLastRound
+                ? ($looping
+                    ? "Hai gia' richiesto esattamente queste stesse informazioni nel turno precedente: eccole di nuovo, ma NON puoi richiederle una terza volta. "
+                    : "Questo e' il tuo ULTIMO turno disponibile: non puoi piu' richiedere letture. ")
+                    . "Scrivi SUBITO il risultato finale del task usando i comandi `@@@ FILE` (o `@@@ PATCH`) per ogni file richiesto. Se non scrivi nessun file ora il task fallira'."
+                : "Prosegui il task. Se ti serve altro chiedilo (da solo, senza scrivere file), altrimenti produci ora il risultato finale e le scritture sui file con il protocollo.";
+            $msg = $this->buildMessage($task, $project) . "\n\n## Risultato delle tue richieste di lettura (giro {$rounds}/{$maxRounds})\n" . $reads . "\n\n" . $instruction;
+            if ($isLastRound) {
+                $rounds = $maxRounds; // chiude il ciclo dopo questa risposta, anche se l'agente chiede ancora di leggere
+            }
             $res = $this->runner->run((int) $agent['id'], $msg, $runOpts);
             $r = $res['request'];
             $in += (int) $r['input_tokens'];
@@ -191,7 +214,10 @@ final class TaskExecutor
                 return ['text' => (string) $r['text'], 'raw' => (string) $r['text'], 'error' => 'Risposta troncata dal limite di output dopo la lettura dei file: aumenta "Output massimo" dell\'agente.', 'in' => $in, 'out' => $out];
             }
             $text = (string) $r['text'];
-            $parsed = FileOpParser::parse($text);
+            $parsed = FileOpParser::parse($text, true);
+            foreach ($parsed['notes'] as $note) {
+                $this->tasks->addLog($id, 'info', $note);
+            }
         }
 
         if ($parsed['incomplete']) {
@@ -243,6 +269,17 @@ final class TaskExecutor
             }
         }
         return null;
+    }
+
+    /** Firma normalizzata di un elenco di letture richieste, per riconoscere quando l'agente ripete la stessa domanda. @param list<array<string,string>> $reads */
+    public static function readsSignature(array $reads): ?string
+    {
+        if ($reads === []) {
+            return null;
+        }
+        $norm = array_map(static fn(array $r): string => strtolower(trim((string) $r['op'])) . ':' . strtolower(trim((string) $r['arg'])), $reads);
+        sort($norm);
+        return implode('|', $norm);
     }
 
     /** Task i cui file servono a questo task: dipendenze, task d'origine e correzioni collegate. @param array<string,mixed> $task @return list<int> */

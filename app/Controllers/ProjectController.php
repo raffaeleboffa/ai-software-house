@@ -89,4 +89,36 @@ final class ProjectController
     {
         return Response::json(['events' => array_reverse((new EventManager())->latest((int) ($request->query['limit'] ?? 40), (int) $params['id']))]);
     }
+
+    public function reopen(Request $request, array $params): Response
+    {
+        $this->svc->reopen((int) $params['id']);
+        return Response::json(['ok' => true]);
+    }
+
+    /** Richiesta di modifica al Project Manager (anche a progetto concluso). */
+    public function changeRequest(Request $request, array $params): Response
+    {
+        $in = $request->json();
+        @set_time_limit(1500);
+        $r = (new \App\Orchestrator\ChangeRequestService())->request((int) $params['id'], self::uid($request), is_string($in['message'] ?? null) ? $in['message'] : '');
+        return Response::json(['ok' => true] + $r);
+    }
+
+    public function proposals(Request $request, array $params): Response
+    {
+        $this->svc->get((int) $params['id']);
+        return Response::json(['proposals' => (new \App\Orchestrator\ChangeRequestService())->list((int) $params['id'])]);
+    }
+
+    public function approveProposal(Request $request, array $params): Response
+    {
+        return Response::json(['ok' => true, 'created' => (new \App\Orchestrator\ChangeRequestService())->approve((int) $params['id'], self::uid($request))]);
+    }
+
+    public function rejectProposal(Request $request, array $params): Response
+    {
+        (new \App\Orchestrator\ChangeRequestService())->reject((int) $params['id'], self::uid($request));
+        return Response::json(['ok' => true]);
+    }
 }

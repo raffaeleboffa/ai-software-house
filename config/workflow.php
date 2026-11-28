@@ -69,7 +69,21 @@ Formato di risposta OBBLIGATORIO: un unico oggetto JSON (puoi racchiuderlo in un
     }
   ]
 }
+Il JSON deve essere VALIDO e COMPATTO: nessun commento, nessuna virgola finale, nessun testo prima o dopo, a capo e virgolette dentro le stringhe sempre con escape (\n e \"), ogni descrizione sotto i 400 caratteri.
 Regole: massimo 40 task; "key" unica (lettere minuscole, numeri, - e _); "depends_on" solo chiavi esistenti e senza cicli; priorita' da 1 (massima) a 6; le fasi design, development, review, testing e security devono comparire oppure essere elencate in "skipped_phases" con una motivazione; ogni task di fase "review" deve dipendere dai task di sviluppo che revisiona; usa "needs_approval": true solo per risultati che l'utente deve approvare a mano.
+TXT,
+    // Richieste di modifica su un progetto esistente (anche concluso): task NUOVI che possono dipendere da task esistenti con "#N".
+    'change_format' => <<<'TXT'
+Se ti manca un'informazione INDISPENSABILE rispondi SOLO con UNA domanda in testo semplice (senza JSON). Altrimenti rispondi SOLO con un oggetto JSON (anche in un blocco ```json):
+{
+  "summary": "cosa cambia e perche', in 1-3 frasi",
+  "tasks": [
+    { "key": "c1", "title": "titolo breve", "description": "cosa fare e come verificarlo (max 400 caratteri)", "role": "<slug del ruolo>",
+      "phase": "<una tra: design, development, review, testing, security, fixes, validation, delivery>", "priority": 3,
+      "depends_on": ["#12", "c2"], "needs_approval": false }
+  ]
+}
+Regole: crea SOLO i task necessari alla richiesta (di norma da 1 a 6); le correzioni usano la fase "fixes", le nuove funzioni "development"; dopo modifiche al codice aggiungi una "review" (che dipende dal task che modifica il codice) e, se serve, un "testing". Per dipendere da un task GIA' ESISTENTE scrivi "#N" con il suo numero (es. "#12"); per dipendere da un altro task nuovo usa la sua "key". Nessun commento, nessuna virgola finale, a capo e virgolette nelle stringhe con escape.
 TXT,
     'review_format' => <<<'TXT'
 La PRIMA riga della risposta deve essere esattamente `ESITO: APPROVATO` oppure `ESITO: MODIFICHE RICHIESTE`.

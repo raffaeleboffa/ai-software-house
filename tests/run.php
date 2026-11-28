@@ -287,6 +287,9 @@ check('parser: blocco FILE', count($p['ops']) === 1 && $p['ops'][0]['op'] === 'w
 check('parser: il testo fuori dai blocchi resta, il codice no', str_contains($p['stripped'], 'Ecco il lavoro.') && str_contains($p['stripped'], '[file scritto: app/A.php]') && !str_contains($p['stripped'], 'echo 1'));
 $u = FileOpParser::parse("@@@ FILE app/B.php\n<?php\necho 2;");
 check('parser: blocco non chiuso (risposta troncata) = nessuna operazione', $u['ops'] === [] && $u['incomplete'] === true && $u['errors'] !== []);
+$uc = FileOpParser::parse("@@@ FILE app/B.php\n<?php\necho 2;", true);
+check('parser: blocco non chiuso ma risposta completa = chiuso automaticamente', $uc['ops'] !== [] && $uc['ops'][0]['content'] === "<?php\necho 2;" && $uc['incomplete'] === false && $uc['notes'] !== []);
+check('parser: chiusura automatica non inventa contenuto oltre quanto scritto', $uc['ops'][0]['content'] === "<?php\necho 2;" && !str_contains($uc['ops'][0]['content'], 'END'));
 $pt = FileOpParser::parse("@@@ PATCH app/A.php\n@@@ FIND\necho 1;\n@@@ REPLACE\necho 3;\n@@@ END");
 check('parser: PATCH con FIND/REPLACE', $pt['ops'][0]['op'] === 'patch' && $pt['ops'][0]['edits'][0]['find'] === 'echo 1;' && $pt['ops'][0]['edits'][0]['replace'] === 'echo 3;');
 $pb = FileOpParser::parse("@@@ PATCH app/A.php\nsolo testo\n@@@ END");
@@ -312,6 +315,12 @@ check('csv: numeri negativi intatti', str_contains($csv, '-5;'));
 check('csv: separatore e a capo tra virgolette', str_contains($csv, '"x;y"') && str_contains($csv, "\"riga\nnuova\""));
 check('config: giri di lettura e contesti per fase', $wfCfg['max_tool_rounds'] >= 1 && isset($wfCfg['context_by_phase']['development']));
 
+echo "Rilevamento di letture ripetute dall'agente (0.9.2)\n";
+check('firma: stessa lettura = stessa firma', TaskExecutor::readsSignature([['op' => 'list', 'arg' => '.']]) === TaskExecutor::readsSignature([['op' => 'LIST', 'arg' => '.']]));
+check('firma: ordine diverso = stessa firma', TaskExecutor::readsSignature([['op' => 'read', 'arg' => 'a.php'], ['op' => 'list', 'arg' => '.']]) === TaskExecutor::readsSignature([['op' => 'list', 'arg' => '.'], ['op' => 'read', 'arg' => 'a.php']]));
+check('firma: letture diverse = firme diverse', TaskExecutor::readsSignature([['op' => 'list', 'arg' => '.']]) !== TaskExecutor::readsSignature([['op' => 'list', 'arg' => 'src']]));
+check('firma: nessuna lettura = null', TaskExecutor::readsSignature([]) === null);
+
 echo "Regressioni 0.8.1 (revisioni, file, parser)\n";
 $rev = "ESITO: MODIFICHE RICHIESTE\n\n### Rilievi bloccanti\n1. **index.html:102** - aria-hidden contraddice role=dialog.\n2. **style.css:3** - contrasto.\n\n### Rilievi importanti\n3. preconnect\n\n### Punti aperti\n- niente";
 check('revisione: conta i rilievi bloccanti', ReviewVerdict::blockingCount($rev) === 2);
@@ -323,6 +332,39 @@ $stray = FileOpParser::parse("@@@ END\n@@@ END");
 check('parser: @@@ END orfani ignorati', $stray['ops'] === [] && $stray['stripped'] === '');
 check('continuazione: la nuova riga con comando va a capo', TaskExecutor::joinContinuation('codice', "@@@ END") === "codice\n@@@ END");
 check('config: cicli di revisione 3', $wfCfg['max_review_rounds'] === 3 && str_contains($wfCfg['review_format'], 'bloccant'));
+
+echo "Parser tollerante del piano e richieste di modifica (0.9)\n";
+use App\TaskEngine\JsonRepair;
+$j = json_encode($plan);
+$t1 = $parse((string) preg_replace('/"depends_on":\[\]\}/', '"depends_on":[],}', $j, 1));
+check('piano: virgola finale riparata', count($t1['tasks']) === 5 && in_array('virgole finali rimosse', $t1['repairs'], true));
+$t2 = $parse(str_replace('"summary"', "// nota del modello\n\"summary\"", $j));
+check('piano: commenti nel JSON riparati', count($t2['tasks']) === 5 && in_array('commenti rimossi', $t2['repairs'], true));
+$t3 = $parse(str_replace('Progettare le schermate principali.', "Progettare le\nschermate principali.", $j));
+check('piano: a capo dentro una stringa riparato', count($t3['tasks']) === 5);
+$t4 = $parse(str_replace('Implementare le API REST richieste.', 'Implementare le "API" REST richieste.', $j));
+check('piano: virgolette interne non escapate riparate', count($t4['tasks']) === 5 && str_contains($t4['tasks'][1]['description'], '"API"'));
+$t5 = $parse(str_replace('"phase":"design","depends_on"', '"phase":"design" "depends_on"', $j));
+check('piano: virgola mancante tra proprieta\' riparata', count($t5['tasks']) === 5);
+$t6 = $parse(str_replace('"key":"ui"', '"needs_approval":False,"key":"ui"', $j));
+check('piano: False/True/None di Python riparati', count($t6['tasks']) === 5);
+check('piano: testo con parentesi graffe dopo il JSON ignorato', count($parse($j . "\nNota {importante} finale")['tasks']) === 5);
+check('piano: testo con parentesi graffe prima del JSON ignorato', count($parse("Ecco {il piano}:\n" . $j)['tasks']) === 5);
+check('piano: JSON troncato segnalato, non "completato" in silenzio', $expectError(fn() => $parse(substr($j, 0, -40)), 'TRONCATA'));
+check('piano: l\'errore mostra inizio e fine del JSON', $expectError(fn() => $parse('{"summary": "x", "tasks": [oops'), 'Inizio'));
+$ok = JsonRepair::repair('{"a":[1,2,{"b":"c"}]}');
+check('riparatore: un JSON valido resta identico', $ok['json'] === '{"a":[1,2,{"b":"c"}]}' && $ok['repairs'] === [] && $ok['truncated'] === false);
+$chg = json_encode(['summary' => 'Correggere il bug di collisione.', 'tasks' => [
+    ['key' => 'c1', 'title' => 'Correzione collisioni', 'description' => 'Correggere la collisione con il bordo.', 'role' => 'backend_developer', 'phase' => 'fixes', 'depends_on' => ['#7']],
+    ['key' => 'c2', 'title' => 'Revisione della correzione', 'description' => 'Verificare la correzione.', 'role' => 'code_reviewer', 'phase' => 'review', 'depends_on' => ['c1']],
+]]);
+$pc = PlanParser::parse($chg, $roles, $wfCfg['plan_phases'], [], 20, [7, 8]);
+check('modifica: riferimento a un task esistente (#7)', $pc['tasks'][0]['depends_existing'] === [7] && $pc['tasks'][0]['depends_on'] === [] && $pc['tasks'][1]['depends_on'] === ['c1']);
+check('modifica: riferimento a un task inesistente rifiutato', $expectError(fn() => PlanParser::parse($chg, $roles, $wfCfg['plan_phases'], [], 20, [8]), 'non esiste'));
+check('piano iniziale: i riferimenti #N non sono ammessi', $expectError(fn() => $parse($chg), 'piano iniziale'));
+check('modifica: nessuna fase obbligatoria', count($pc['tasks']) === 2);
+check('config: formato delle modifiche e piano compatto', str_contains($wfCfg['change_format'], '#12') && str_contains($wfCfg['plan_format'], 'COMPATTO'));
+check('avviso: proposta del PM', NotificationManager::mapEvent('PROPOSAL_READY')[1] === 'attention');
 
 echo "\n{$passed} ok, {$failed} falliti\n";
 exit($failed === 0 ? 0 : 1);

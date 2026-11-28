@@ -39,6 +39,7 @@
       if (['PLANNING', 'AWAITING_APPROVAL', 'RUNNING'].indexOf(p.status) !== -1) { ac.appendChild(btn('Pausa', function () { act('/api/projects/' + pid + '/pause'); })); }
       if (p.status === 'PAUSED') { ac.appendChild(btn('Riprendi', function () { act('/api/projects/' + pid + '/resume'); })); }
       if (['COMPLETED', 'CANCELLED'].indexOf(p.status) === -1) { ac.appendChild(btn('Annulla il progetto', function () { act('/api/projects/' + pid + '/cancel', {}, 'Annullare il progetto? I task non iniziati vengono annullati.'); })); }
+      if (['COMPLETED', 'CANCELLED'].indexOf(p.status) !== -1) { ac.appendChild(btn('Riapri il progetto', function () { act('/api/projects/' + pid + '/reopen'); }, 'primary')); }
       if (isAdmin) {
         ac.appendChild(btn('Elimina il progetto', function () {
           if (!confirm('Eliminare definitivamente «' + p.name + '» con tutti i suoi task, risultati e comunicazioni?\nL\'operazione non si può annullare.')) { return; }
@@ -84,6 +85,10 @@
       if (t.status === 'FAILED' || t.status === 'BLOCKED') { ac.appendChild(btn('Riprova', function () { act('/api/tasks/' + t.id + '/retry'); }, 'primary')); }
       if (t.status === 'COMPLETED' && ['READY', 'RUNNING'].indexOf(t.status) === -1) {
         ac.appendChild(btn('Riesegui', function () { act('/api/tasks/' + t.id + '/rerun', {}, 'Rieseguire questo task? Quelli che dipendono da lui e non sono ancora partiti aspetteranno il nuovo risultato; quelli già completati non vengono rieseguiti.'); }));
+      }
+      var mp = $('manual-plan'); mp.hidden = !(t.phase === 'planning' && ['FAILED', 'BLOCKED', 'READY'].indexOf(t.status) !== -1);
+      if (t.phase === 'planning' && ['FAILED', 'BLOCKED'].indexOf(t.status) !== -1) {
+        if (d.results.length) { ac.appendChild(btn('Rielabora il risultato salvato', function () { act('/api/tasks/' + t.id + '/apply-plan', {}); }, 'primary')); }
       }
       if (t.phase === 'review' && (t.status === 'BLOCKED' || t.status === 'FAILED') && d.results.length) {
         ac.appendChild(btn('Approva comunque (con riserve)', function () { act('/api/tasks/' + t.id + '/accept', {}, 'Accettare la revisione così com\'è? I rilievi restano scritti nel risultato e il lavoro prosegue.'); }));
@@ -141,6 +146,49 @@
       .then(function () { b.disabled = false; b.textContent = 'Invia'; input.disabled = false; return loadMessages(); });
   });
 
+  // ---------- Proposte del PM ----------
+  function loadProposals() {
+    return A.api('/api/projects/' + pid + '/proposals').then(function (d) {
+      var host = $('proposals'); host.textContent = '';
+      if (!d.proposals.length) { host.appendChild(el('p', 'Nessuna proposta ancora.', 'hint')); return; }
+      d.proposals.forEach(function (p) {
+        var box = el('div', null, 'block');
+        box.appendChild(el('strong', (p.status === 'PENDING' ? 'Da approvare' : (p.status === 'APPROVED' ? 'Approvata' : 'Scartata')) + ' · ' + String(p.created_at).slice(0, 16) + ' UTC'));
+        box.appendChild(el('p', 'Richiesta: ' + p.request_text, 'hint'));
+        box.appendChild(el('p', p.summary || ''));
+        var ul = document.createElement('ul');
+        p.tasks.forEach(function (t) {
+          var deps = (t.depends_existing || []).map(function (n) { return '#' + n; }).concat(t.depends_on || []);
+          ul.appendChild(el('li', t.title + ' — ' + t.role + ', fase ' + (PHASE[t.phase] || t.phase) + (deps.length ? ', dopo: ' + deps.join(', ') : '')));
+        });
+        box.appendChild(ul);
+        if (p.status === 'PENDING') {
+          var row = el('div', null, 'row');
+          row.appendChild(btn('Approva e crea i task', function () { act('/api/proposals/' + p.id + '/approve', {}).then(loadProposals); }, 'primary'));
+          row.appendChild(btn('Scarta', function () { act('/api/proposals/' + p.id + '/reject', {}).then(loadProposals); }));
+          box.appendChild(row);
+        }
+        host.appendChild(box);
+      });
+    }).catch(function () {});
+  }
+  $('change-btn').addEventListener('click', function () {
+    var input = $('chat-input'), msg = input.value.trim();
+    if (!msg) { showError('page-error', 'Scrivi cosa vuoi modificare o migliorare.'); return; }
+    var b = this; b.disabled = true; b.textContent = 'Il PM sta pianificando…'; input.disabled = true; showError('page-error', '');
+    A.api('/api/projects/' + pid + '/change-request', { method: 'POST', body: { message: msg } }).then(function (r) {
+      input.value = '';
+      if (r.kind === 'proposal') { showError('page-error', ''); }
+    }).catch(function (e) { showError('page-error', errText(e)); })
+      .then(function () { b.disabled = false; b.textContent = 'Chiedi modifiche al PM'; input.disabled = false; return Promise.all([loadMessages(), loadProposals()]); });
+  });
+  $('manual-plan-btn').addEventListener('click', function () {
+    var text = $('manual-plan-text').value.trim();
+    if (!text || openTask === null) { return; }
+    A.api('/api/tasks/' + openTask + '/apply-plan', { method: 'POST', body: { text: text } }).then(function () { $('manual-plan-text').value = ''; return load(); })
+      .catch(function (e) { showError('td-error', errText(e)); });
+  });
+
   // ---------- Eventi ----------
   function loadEvents(initial) {
     var q = initial ? '/api/events?project_id=' + pid + '&limit=40' : '/api/events?project_id=' + pid + '&after=' + lastEvent;
@@ -158,7 +206,7 @@
     if (busy) { return; }
     busy = true;
     polls++;
-    loadEvents(false).then(function (n) { return Promise.all([(n || polls % 2 === 0) ? load() : null, loadMessages()]); }).then(function () { busy = false; }, function () { busy = false; });
+    loadEvents(false).then(function (n) { return Promise.all([(n || polls % 2 === 0) ? load() : null, loadMessages(), polls % 3 === 0 ? loadProposals() : null]); }).then(function () { busy = false; }, function () { busy = false; });
   }
 
   A.api('/api/auth/me').then(function (r) {
@@ -168,7 +216,7 @@
     res[0].agents.filter(function (a) { return Number(a.is_active) === 1; }).forEach(function (a) { var o = el('option', a.name + ' (' + a.role_name + ')'); o.value = a.id; $('t-agent').appendChild(o); });
     Object.keys(PHASE).forEach(function (k) { var o = el('option', PHASE[k]); o.value = k; if (k === 'development') { o.selected = true; } $('t-phase').appendChild(o); });
     return load();
-  }).then(function () { return loadEvents(true); }).then(loadMessages).then(function () {
+  }).then(function () { return loadEvents(true); }).then(loadMessages).then(loadProposals).then(function () {
     // Aprire il progetto equivale a vedere gli avvisi che lo riguardano.
     A.api('/api/notifications/read', { method: 'POST', body: { project_id: pid } }).then(function () { if (A.notify) { A.notify.refresh(); } }).catch(function () {});
     setInterval(tick, 3000);

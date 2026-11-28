@@ -125,6 +125,52 @@ final class WorkflowEngine
     }
 
     /**
+     * Crea i task di una richiesta di modifica approvata. I nuovi task possono dipendere da task esistenti ("#N").
+     * Chiamare dentro una transazione.
+     *
+     * @param array<string,mixed> $project
+     * @param array<string,mixed> $plan piano normalizzato da PlanParser
+     * @return int numero di task creati
+     */
+    public function applyChange(array $project, array $plan): int
+    {
+        $pid = (int) $project['id'];
+        $roles = [];
+        foreach (Database::fetchAll('SELECT r.slug, MIN(a.id) AS agent_id FROM agent_roles r JOIN agents a ON a.role_id = r.id WHERE a.is_active = 1 GROUP BY r.slug') as $r) {
+            $roles[$r['slug']] = (int) $r['agent_id'];
+        }
+        $pm = $this->agentForRole('project_manager');
+        $max = (int) Config::get('workflow.task_max_attempts', 3);
+        $ids = [];
+        foreach ($plan['tasks'] as $t) {
+            if (!isset($roles[$t['role']])) {
+                throw new HttpException(409, "Nessun agente attivo con ruolo \"{$t['role']}\": attivalo in Agenti e riprova.", 'MISSING_AGENT');
+            }
+            $ids[$t['key']] = $this->tasks->create([
+                'project_id' => $pid, 'title' => $t['title'], 'description' => $t['description'], 'phase' => $t['phase'],
+                'agent_id' => $roles[$t['role']], 'priority' => $t['priority'], 'needs_approval' => $t['needs_approval'], 'max_attempts' => $max,
+            ]);
+        }
+        foreach ($plan['tasks'] as $t) {
+            foreach ($t['depends_on'] as $d) {
+                $this->tasks->addDependency($pid, $ids[$t['key']], $ids[$d]);
+            }
+            foreach ($t['depends_existing'] ?? [] as $num) {
+                $dep = $this->tasks->findByNumber($pid, (int) $num);
+                if ($dep === null) {
+                    throw new HttpException(409, "Il task #{$num} non esiste piu' nel progetto.", 'NOT_FOUND');
+                }
+                $this->tasks->addDependency($pid, $ids[$t['key']], (int) $dep['id']);
+            }
+        }
+        foreach ($ids as $tid) {
+            $row = $this->tasks->find($tid);
+            $this->announce($pid, $tid, $pm['id'], (int) $row['agent_id'], (string) $row['title']);
+        }
+        return count($ids);
+    }
+
+    /**
      * Esito di un task di revisione. In caso di "MODIFICHE RICHIESTE" crea un task di correzione per lo
      * sviluppatore e una nuova revisione, fino a max_review_rounds. Chiamare dentro una transazione,
      * PRIMA di segnare la revisione come COMPLETED.

@@ -48,6 +48,9 @@ final class DashboardService
         foreach (Database::fetchAll("SELECT id, name FROM projects WHERE status = 'AWAITING_APPROVAL' ORDER BY id DESC LIMIT 5") as $p) {
             $attention[] = ['kind' => 'approve_plan', 'text' => 'Il piano del progetto "' . $p['name'] . '" attende la tua approvazione.', 'project_id' => (int) $p['id']];
         }
+        foreach (Database::fetchAll("SELECT pp.project_id, p.name FROM project_proposals pp JOIN projects p ON p.id = pp.project_id WHERE pp.status = 'PENDING' ORDER BY pp.id DESC LIMIT 5") as $pp) {
+            $attention[] = ['kind' => 'approve_proposal', 'text' => 'Il PM ha proposto nuovi task per "' . $pp['name'] . '": attende la tua approvazione.', 'project_id' => (int) $pp['project_id']];
+        }
         foreach (Database::fetchAll(
             "SELECT t.id, t.number, t.title, t.status, t.last_error, t.project_id, p.name AS project_name
              FROM tasks t JOIN projects p ON p.id = t.project_id

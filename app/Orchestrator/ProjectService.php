@@ -64,6 +64,17 @@ final class ProjectService
         $this->events->emit('PROJECT_APPROVED', 'Piano approvato: esecuzione avviata.', ['project_id' => $id]);
     }
 
+    /** Riapre un progetto concluso o annullato per aggiungere o rieseguire lavoro. */
+    public function reopen(int $id): void
+    {
+        $p = $this->get($id);
+        if (!in_array($p['status'], ['COMPLETED', 'CANCELLED'], true)) {
+            throw new HttpException(409, 'Il progetto non e\' concluso o annullato.', 'INVALID_STATE');
+        }
+        Database::execute("UPDATE projects SET status = 'RUNNING', completed_at = NULL, paused_from = NULL WHERE id = ?", [$id]);
+        $this->events->emit('PROJECT_REOPENED', 'Progetto riaperto: ' . $p['name'], ['project_id' => $id]);
+    }
+
     public function pause(int $id): void
     {
         $p = $this->get($id);

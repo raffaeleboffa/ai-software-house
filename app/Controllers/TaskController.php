@@ -49,8 +49,8 @@ final class TaskController
         $in = $request->json();
         $pid = (int) ($in['project_id'] ?? 0);
         $project = (new ProjectService())->get($pid);
-        if (in_array($project['status'], ['COMPLETED', 'CANCELLED'], true)) {
-            throw new HttpException(409, 'Il progetto e\' terminato.', 'INVALID_STATE');
+        if ($project['status'] === 'CANCELLED') {
+            throw new HttpException(409, 'Il progetto e\' annullato: riaprilo prima di aggiungere task.', 'INVALID_STATE');
         }
         $e = [];
         $title = is_string($in['title'] ?? null) ? trim($in['title']) : '';
@@ -85,6 +85,9 @@ final class TaskController
         }
         if ($e !== []) {
             throw new HttpException(422, 'Dati non validi.', 'VALIDATION_FAILED', 'VALIDATION_ERROR', [], $e);
+        }
+        if ($project['status'] === 'COMPLETED') {
+            (new ProjectService())->reopen($pid); // un task nuovo riapre il progetto concluso
         }
         $id = $this->tasks->create([
             'project_id' => $pid, 'title' => $title, 'description' => $desc, 'phase' => $phase, 'agent_id' => (int) $agent['id'], 'priority' => (int) $prio,
@@ -229,8 +232,11 @@ final class TaskController
     {
         $t = $this->task($params);
         $project = (new ProjectService())->get((int) $t['project_id']);
-        if ($t['status'] !== 'COMPLETED' || in_array($project['status'], ['COMPLETED', 'CANCELLED'], true)) {
-            throw new HttpException(409, 'Si possono rieseguire solo task completati di progetti non terminati.', 'INVALID_STATE');
+        if ($t['status'] !== 'COMPLETED' || $project['status'] === 'CANCELLED') {
+            throw new HttpException(409, $project['status'] === 'CANCELLED' ? 'Il progetto e\' annullato: riaprilo prima di rieseguire task.' : 'Si possono rieseguire solo task completati.', 'INVALID_STATE');
+        }
+        if ($project['status'] === 'COMPLETED') {
+            (new ProjectService())->reopen((int) $t['project_id']); // un lavoro nuovo riapre il progetto
         }
         // Resta PENDING finche' le sue dipendenze sono tutte completate (le promuove il motore): non salta l'ordine.
         $this->tasks->update((int) $t['id'], ['status' => 'PENDING', 'attempts' => 0, 'last_error' => null, 'not_before' => null, 'completed_at' => null]);
@@ -243,5 +249,40 @@ final class TaskController
         $this->tasks->addLog((int) $t['id'], 'info', 'Rieseguito su richiesta dell\'utente.');
         (new EventManager())->emit('TASK_RERUN', "Task #{$t['number']} rimesso in esecuzione dall'utente.", ['project_id' => (int) $t['project_id'], 'task_id' => (int) $t['id']]);
         return Response::json(['ok' => true]);
+    }
+
+    /**
+     * Rielabora il risultato salvato di un task di pianificazione (o un piano incollato dall'utente) senza chiamare di nuovo
+     * il modello. Utile quando il modello ha prodotto un JSON difettoso che il parser, ora piu' tollerante, riesce a leggere.
+     */
+    public function applyPlan(Request $request, array $params): Response
+    {
+        $t = $this->task($params);
+        $project = (new ProjectService())->get((int) $t['project_id']);
+        if ($t['phase'] !== 'planning' || !in_array($t['status'], ['FAILED', 'BLOCKED', 'READY'], true) || !in_array($project['status'], ['PLANNING', 'AWAITING_APPROVAL'], true)) {
+            throw new HttpException(409, 'Si puo\' rielaborare solo il piano di un progetto ancora in pianificazione.', 'INVALID_STATE');
+        }
+        $in = $request->json();
+        $text = is_string($in['text'] ?? null) ? trim($in['text']) : '';
+        if ($text === '') {
+            $last = $this->tasks->lastResult((int) $t['id']);
+            $text = $last === null ? '' : (string) $last['content'];
+        }
+        if ($text === '') {
+            throw new HttpException(409, 'Non c\'e\' nessun risultato da rielaborare: incolla il piano in formato JSON.', 'NO_RESULT');
+        }
+        try {
+            $r = Database::transaction(function () use ($t, $project, $text): array {
+                $r = (new \App\Orchestrator\WorkflowEngine())->applyPlan($project, $t, $text);
+                $this->tasks->update((int) $t['id'], ['status' => 'COMPLETED', 'completed_at' => 'NOW', 'last_error' => null, 'locked_by' => null, 'locked_at' => null]);
+                return $r;
+            });
+        } catch (\App\TaskEngine\PlanException $e) {
+            throw new HttpException(422, 'Piano non valido: ' . $e->getMessage(), 'PLAN_INVALID', 'VALIDATION_ERROR');
+        }
+        $this->tasks->addLog((int) $t['id'], 'info', 'Piano applicato manualmente dall\'utente (' . $r['created'] . ' task).');
+        (new \App\Notifications\NotificationManager())->markRead(['task_id' => (int) $t['id'], 'types' => ['TASK_FAILED', 'TASK_BLOCKED']]);
+        (new ProjectService())->refreshState((int) $t['project_id']);
+        return Response::json(['ok' => true, 'created' => $r['created']]);
     }
 }

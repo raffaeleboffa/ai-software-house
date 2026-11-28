@@ -1,6 +1,6 @@
 # AI Software House — Guida completa
 
-Questa guida descrive **ogni funzionalità presente oggi** e indica con chiarezza ciò che non c'è ancora. Versione del progetto: 0.8.1 (Fasi 1–5: orchestrazione, piattaforma, avvisi, worker autonomi, workspace con file reali, esportazioni).
+Questa guida descrive **ogni funzionalità presente oggi** e indica con chiarezza ciò che non c'è ancora. Versione del progetto: 0.9.2 (Fasi 1–5: orchestrazione, piattaforma, avvisi, worker autonomi, workspace con file reali, esportazioni).
 
 > **Stato di verifica.** Il codice è stato scritto senza poterlo eseguire nell'ambiente di sviluppo. Le Fasi 1 e 2 sono state provate dall'utente su XAMPP; le parti più recenti (agenti, orchestrazione, piattaforma) sono da collaudare. Se qualcosa non funziona, vedi «Risoluzione dei problemi» e il registro in **Impostazioni → Log di sistema**.
 
@@ -183,7 +183,7 @@ Stati: In attesa (dipendenze), Pronto, In corso, **Bloccato** (serve te), **Da a
   - *Il modello ha esaurito i token di output senza produrre una risposta utile*: di solito un modello di **ragionamento** che «pensa» troppo a lungo. Alza «Output massimo» dell'agente o assegnagli un modello non di ragionamento (Agenti → Modello).
   - *Contesto stimato oltre il budget per task*: alza il budget dell'agente o riduci il lavoro.
   - *Nessun modello attivo / agente disattivato / permesso mancante*: correggi in Provider AI o Agenti.
-- **Interventi tuoi**: Riprova, **Riesegui** (per un task già completato ma inutilizzabile: i task che dipendono da lui e non sono ancora partiti aspettano il nuovo risultato), Annulla, Riassegna, cambia priorità, **Aggiungi un task a mano** (con dipendenze controllate contro i cicli), Approva / **Respingi con feedback** (per i task che richiedono approvazione).
+- **Interventi tuoi**: Riprova, **Rielabora il risultato salvato** (su una pianificazione fallita: rilegge il JSON già prodotto dal PM con il parser tollerante, **senza nuove chiamate al modello**), **Incolla un piano JSON a mano**, **Riesegui** (per un task già completato ma inutilizzabile: i task che dipendono da lui e non sono ancora partiti aspettano il nuovo risultato), Annulla, Riassegna, cambia priorità, **Aggiungi un task a mano** (con dipendenze controllate contro i cicli), Approva / **Respingi con feedback** (per i task che richiedono approvazione).
 
 ### 9.5 Cosa riceve un agente per un task
 Richiesta originale + tue note recenti + sintesi del piano + descrizione del task + **solo i risultati dei task da cui dipende** (con limiti di lunghezza e segnalazione del troncamento). Niente cronologie intere.
@@ -193,6 +193,14 @@ Nella scheda del progetto puoi scrivere al PM: **risponde** (richiesta reale) ma
 
 ### 9.7 Comunicazioni tra agenti
 Messaggi persistenti dei tipi: assegnazione, aggiornamento, domanda, risposta, revisione, bug, richiesta di approvazione, approvazione, rifiuto, decisione tecnica, blocco, report di completamento. Quelli **con te** e quelli **interni** sono separati. Oggi li genera il motore (assegnazioni, report, blocchi, esiti di revisione, approvazioni). Gli agenti **non** si pongono ancora domande da soli durante un task: collaborano passandosi i risultati.
+
+---
+
+### 9.8 Dopo la consegna: riaprire il progetto e chiedere modifiche al PM
+- **Riapri il progetto**: su un progetto «Completato» o «Annullato» compare il pulsante **Riapri il progetto**. **Aggiungere un task a mano** o **Rieseguire** un task su un progetto completato lo **riapre da solo** (su uno annullato va riaperto prima).
+- **Avvisare il PM**: scrivi nella chat della scheda progetto cosa non va o cosa vuoi migliorare e premi **«Chiedi modifiche al PM»** (il pulsante «Invia» serve solo per fare domande). Il PM legge lo stato reale del progetto (task, file del workspace) e risponde con **una domanda** (se gli manca un'informazione indispensabile) oppure con una **proposta di nuovi task**: correzioni (fase «Correzioni»), nuove funzioni (fase «Sviluppo»), seguite da revisione e test; i nuovi task possono dipendere da quelli già esistenti.
+- **Proposte del Project Manager**: compaiono nell'omonima sezione, con l'elenco dei task. **Nessun task parte senza la tua approvazione**: «Approva e crea i task» li crea (e riapre il progetto se era concluso), «Scarta» la elimina. Arriva anche un avviso (§14) e compare nella Panoramica.
+- Le proposte non valide (JSON difettoso) non creano nulla: il PM te lo comunica in chat e puoi riformulare la richiesta.
 
 ---
 
@@ -325,6 +333,10 @@ Un avviso si considera risolto quando approvi il piano o il task, premi «Riprov
 | «Scarica tutto (ZIP)» non funziona | Estensione zip disattivata | `extension=zip` in php.ini, riavvia Apache |
 | Pagina Workspace: «Forbidden» | Versioni precedenti: l'indirizzo `/workspace` coincideva con la cartella bloccata | Aggiornato: la pagina è su `/files` |
 | Task di sviluppo «completato» ma senza file (nessun evento «file aggiornati») | Risposta del modello senza comandi `@@@ FILE` validi (versioni precedenti lo davano per completato) | Aggiornato: ora fallisce con un messaggio. Per i task già completati usa **Riesegui** |
+| «Piano non valido: JSON non valido: Syntax error» | Il PM ha prodotto un JSON con errori (virgole finali, a capo o virgolette non escapate nelle stringhe, commenti) oppure troncato | Aggiornato: il parser ripara da solo questi errori e il messaggio mostra inizio/fine del JSON. Sul task fallito premi **Rielabora il risultato salvato** (nessun costo) oppure **Incolla un piano JSON a mano**. Se il JSON è troncato: alza «Output massimo» del PM o chiedi un piano più compatto |
+| «Riesegui» o «Aggiungi task» non funzionano a progetto concluso | Versioni precedenti: i progetti conclusi erano bloccati | Aggiornato: lo riaprono da soli; c'è anche «Riapri il progetto» |
+| «Blocco FILE/PATCH ... non chiuso con "@@@ END": la risposta sembra interrotta» ma il risultato sembra completo (finisce con una frase di chiusura, non a metà frase) | Il modello ha scritto tutto il contenuto ma si è dimenticato di scrivere `@@@ END` alla fine; prima della 0.9.1 questo faceva scartare l'intero file | Aggiornato: se il provider conferma che il modello ha finito di sua iniziativa (non per il limite di token), il blocco viene chiuso automaticamente senza perdere il contenuto. Se succede ancora con questo identico messaggio, il file **era davvero troncato dal limite di token**: alza «Output massimo» dell'agente |
+| Un task di sviluppo fallisce con «nessun file scritto», e l'inizio della risposta è solo `@@@ LIST .` (o simile) | L'agente ha richiesto di nuovo l'elenco dei file già fornito nel contesto, invece di scrivere, e lo ha ripetuto più volte senza mai arrivare al dunque | Aggiornato: l'elenco completo viene segnalato come "già fornito"; se l'agente chiede due volte la stessa cosa il sistema lo forza a scrivere subito al giro successivo invece di continuare a concedergli altri giri di lettura. Se fallisce comunque, premi Riprova: capita più spesso con modelli piccoli o poco rispettosi delle istruzioni |
 | Pagina bianca / errore 500 | Errore PHP | Impostazioni → Log di sistema (cerca il `ref`), oppure `C:\xampp\apache\logs\error.log` |
 
 ---
@@ -347,7 +359,7 @@ Un avviso si considera risolto quando approvi il piano o il task, premi «Riprov
 - **Dashboard completa** (grafici, costi, report, esportazioni, SSE) → Fase 7 (la piattaforma attuale ne è la base).
 - **Test ed esecuzione del codice generato**, sandbox, analisi di sicurezza automatica → Fase 8 (senza Docker l'isolamento sarà limitato).
 - Avvisi su telefono, e-mail o messaggistica (oggi solo suono e notifiche sul PC);
-- Gestione di più utenti da interfaccia; domande agente→agente avviate dagli agenti; modifica del piano da chat; template di progetto.
+- Gestione di più utenti da interfaccia; domande agente→agente avviate dagli agenti; azioni del PM da chat oltre alle proposte di task (annullare o riassegnare); template di progetto.
 
 ---
 

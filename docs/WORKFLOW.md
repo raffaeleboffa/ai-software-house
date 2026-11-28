@@ -27,6 +27,14 @@ Protocollo testuale tra agente e sistema (`FileOpParser`): `@@@ FILE`, `@@@ PATC
 Flusso in `TaskExecutor`: risposta → (continuazione automatica se troncata) → giri di lettura (max 3) → verifica di **tutte** le operazioni (`WorkspaceManager::apply`: permessi, percorso, estensione, dimensione, sintassi PHP/JSON con `token_get_all`, segnaposto, sovrascrittura sospetta) → staging → transazione sul database (versioni, registro) → promozione su disco. Un lotto rifiutato non cambia nulla e fa fallire il tentativo con il motivo (il tentativo successivo lo riceve nel prompt). Un lock per progetto (`GET_LOCK`) serializza le scritture di agenti in parallelo.
 Il risultato del task contiene il testo dell'agente senza i blocchi di codice (sostituiti da segnaposto) più l'elenco delle operazioni; i task dipendenti ricevono il **contenuto vero** dei file toccati (limiti per fase, `context_by_phase`).
 
+## Piano del PM: tolleranza agli errori (0.9)
+`PlanParser` estrae il primo oggetto JSON con una scansione bilanciata attenta alle stringhe (ignora testo e parentesi graffe prima/dopo) e, se `json_decode` fallisce, lo passa a `JsonRepair`: virgole finali, commenti, a capo e tabulazioni nelle stringhe, escape non validi, virgolette interne non escapate, virgole mancanti, `True/False/None`, virgolette tipografiche. Un JSON **troncato** non viene mai «completato» in silenzio: è un errore esplicito (con suggerimento di compattare il piano). Il messaggio d'errore riporta lunghezza, inizio e fine del JSON e viene passato al tentativo successivo. Le riparazioni applicate sono restituite (`repairs`).
+Recupero manuale: `POST /api/tasks/{id}/apply-plan` rilegge l'ultimo risultato del task di pianificazione (o un testo incollato) senza chiamare il modello.
+
+## Richieste di modifica e proposte (0.9)
+`ChangeRequestService`: l'utente descrive la modifica → il PM riceve richiesta originale, stato reale e task esistenti, elenco dei file, ruoli e formato (`change_format`) → risponde con una domanda (testo) o con un JSON. Il JSON è validato come un piano (nessuna fase obbligatoria, max 20 task, dipendenze da task esistenti con `#N`) e salvato in `project_proposals` come `PENDING`. L'approvazione crea i task (`WorkflowEngine::applyChange`), riapre il progetto se `COMPLETED/CANCELLED` e segna la proposta `APPROVED`. Nessun task nasce senza approvazione.
+Un progetto `COMPLETED` si riapre anche aggiungendo un task a mano o rieseguendone uno; `CANCELLED` richiede «Riapri» esplicito (o l'approvazione di una proposta).
+
 ## Task
 Stati: `PENDING` (attende dipendenze), `READY`, `QUEUED` (riservato), `RUNNING`, `WAITING` (riservato: attesa di input), `BLOCKED` (serve l'utente), `REVIEW` (attende la tua approvazione, per task con `needs_approval`), `FAILED`, `CANCELLED`, `COMPLETED`.
 Ogni tentativo è registrato (`task_attempts`), ogni risultato conservato (`task_results`), ogni evento rilevante in `task_logs`.

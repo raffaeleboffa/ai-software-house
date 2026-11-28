@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.2 - Niente più cicli a vuoto sulle letture del workspace
+- Il protocollo dice all'agente che l'elenco dei file è già nel contesto, per non farglielo richiedere inutilmente.
+- Se l'agente chiede due volte di fila la stessa lettura (`@@@ LIST`/`@@@ READ`/`@@@ SEARCH`), il sistema lo riconosce e lo forza a scrivere il risultato al giro successivo invece di concedere altri giri di lettura a vuoto; lo stesso avviso forzato si applica anche all'ultimo giro disponibile in generale.
+
+## 0.9.1 - File completi non più scartati per un "@@@ END" dimenticato
+- `FileOpParser` ora riceve il completion_status reale della risposta: un blocco `@@@ FILE`/`@@@ PATCH` senza `@@@ END` finale viene chiuso automaticamente quando il modello ha terminato di sua iniziativa (non per il limite di token), invece di scartare tutto il file. Se la risposta è davvero troncata dal limite di token, il comportamento prudente di prima resta invariato.
+
+## 0.9.0 - Dopo la consegna, richieste al PM, piano tollerante
+- Progetti conclusi riapribili; «Riesegui» e «Aggiungi task» funzionano anche a progetto completato (lo riaprono).
+- Richieste di modifica al PM con proposte di task da approvare/scartare (migrazione 009), avvisi e Panoramica.
+- Parser del piano tollerante (JsonRepair), troncamento segnalato, errore dettagliato; «Rielabora il risultato salvato» e piano manuale.
+- docs/ROADMAP.md: cosa manca per un sistema robusto.
+
 ## 0.8.1 - Correzioni da un caso reale
 - Pagina Workspace spostata su `/files` (il percorso `/workspace` era bloccato dal .htaccess).
 - Revisioni: rilievi bloccanti definiti con precisione, esito basato sulla gravità, solo i bloccanti ai programmatori, rilievi precedenti alla nuova revisione, 3 cicli; azioni «Approva comunque» e «Avvia un altro ciclo».
