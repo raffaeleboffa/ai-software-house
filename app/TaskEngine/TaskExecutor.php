@@ -119,8 +119,16 @@ final class TaskExecutor
             }
 
             if ($req['completion_status'] === 'OUTPUT_LIMIT_REACHED') {
+                // La risposta resta troncata nonostante le continuazioni automatiche: non si butta via il
+                // lavoro gia' fatto. Si salvano comunque i file che l'agente aveva gia' completato e chiuso
+                // (con "@@@ END") prima del punto di interruzione: solo l'ultimo blocco, quello davvero
+                // tagliato a meta', non viene applicato.
+                $saved = $this->savePartialFiles($task, $text);
                 $this->tasks->saveResult($id, (int) $task['attempt_id'], $text, $req['completion_status'], $inTok, $outTok, (int) $req['id']);
-                $this->block($task, "Risposta ancora incompleta dopo {$conts} continuazioni automatiche: aumenta \"Output massimo\" dell'agente (Agenti) oppure suddividi il task, poi premi Riprova.", (int) $req['id']);
+                $note = $saved === []
+                    ? ''
+                    : ' Prima dell\'interruzione sono stati comunque salvati nel workspace questi file (gia\' creati, NON vanno riscritti da capo): ' . implode(', ', $saved) . '. Il prossimo tentativo deve continuare con i file mancanti.';
+                $this->block($task, "Risposta ancora incompleta dopo {$conts} continuazioni automatiche: aumenta \"Output massimo\" dell'agente (Agenti) oppure suddividi il task, poi premi Riprova." . $note, (int) $req['id']);
                 return;
             }
 
@@ -148,6 +156,42 @@ final class TaskExecutor
                 $this->failAttempt($task, 'Errore interno dopo la risposta del modello: ' . $e->getMessage(), (int) $req['id']);
             }
         }
+    }
+
+    /**
+     * Se la risposta resta troncata dal limite di output anche dopo tutte le continuazioni automatiche,
+     * prova comunque a salvare i blocchi FILE/PATCH gia' CHIUSI (con "@@@ END") prima del punto di
+     * interruzione: il lavoro gia' fatto non va perso. Il blocco finale non chiuso (quello davvero
+     * tagliato a meta') non viene mai applicato: lo riconosce FileOpParser passando responseComplete=false.
+     *
+     * @param array<string,mixed> $task
+     * @return list<string> percorsi effettivamente salvati, da segnalare all'agente al tentativo successivo
+     */
+    private function savePartialFiles(array $task, string $text): array
+    {
+        $agentRow = $this->agents->full((int) $task['agent_id']);
+        if ($agentRow === null || !AgentWorkspace::hasAccess($agentRow['permissions']) || !in_array('workspace.write', $agentRow['permissions'], true)) {
+            return [];
+        }
+        $parsed = FileOpParser::parse($text, false);
+        $ops = array_values(array_filter($parsed['ops'], static fn(array $o): bool => in_array($o['op'], ['write', 'patch'], true)));
+        if ($ops === []) {
+            return [];
+        }
+        try {
+            $r = (new AgentWorkspace())->apply($task, $agentRow, $ops);
+        } catch (\Throwable $e) {
+            Logger::exception($e, 'task_executor', 'TASK_ERROR', ['task_id' => (int) $task['id']]);
+            return [];
+        }
+        if ($r['applied'] === []) {
+            return [];
+        }
+        $paths = array_map(static fn(array $a): string => $a['path'], $r['applied']);
+        $this->tasks->addLog((int) $task['id'], 'info', 'File salvati nonostante la risposta troncata (il resto riprendera\' al tentativo successivo): ' . implode(', ', $paths) . '.');
+        $this->events->emit('WORKSPACE_UPDATED', 'Task #' . $task['number'] . ': ' . count($r['applied']) . ' file salvati prima dell\'interruzione.',
+            ['project_id' => (int) $task['project_id'], 'task_id' => (int) $task['id'], 'agent_id' => (int) $agentRow['id']]);
+        return $paths;
     }
 
     /**
@@ -197,7 +241,7 @@ final class TaskExecutor
                 ? ($looping
                     ? "Hai gia' richiesto esattamente queste stesse informazioni nel turno precedente: eccole di nuovo, ma NON puoi richiederle una terza volta. "
                     : "Questo e' il tuo ULTIMO turno disponibile: non puoi piu' richiedere letture. ")
-                    . "Scrivi SUBITO il risultato finale del task usando i comandi `@@@ FILE` (o `@@@ PATCH`) per ogni file richiesto. Se non scrivi nessun file ora il task fallira'."
+                    . "Scrivi SUBITO il risultato finale del task usando i comandi `@@@ PATCH` (preferibile se modifichi un file esistente) o `@@@ FILE` per ogni file richiesto. Se non scrivi nessun file ora il task fallira'."
                 : "Prosegui il task. Se ti serve altro chiedilo (da solo, senza scrivere file), altrimenti produci ora il risultato finale e le scritture sui file con il protocollo.";
             $msg = $this->buildMessage($task, $project) . "\n\n## Risultato delle tue richieste di lettura (giro {$rounds}/{$maxRounds})\n" . $reads . "\n\n" . $instruction;
             if ($isLastRound) {

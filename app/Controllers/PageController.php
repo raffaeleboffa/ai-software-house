@@ -81,6 +81,12 @@ final class PageController
         return $this->shell('settings', 'Impostazioni');
     }
 
+    /** Errori comuni e soluzioni, cosa manca nelle fasi successive, consigli per progetti migliori. */
+    public function help(Request $request, array $params): Response
+    {
+        return $this->shell('help', 'Guida');
+    }
+
     private function shell(string $name, string $title, ?string $nav = null, ?string $extra = null): Response
     {
         if (!(new SetupService())->isInstalled()) {

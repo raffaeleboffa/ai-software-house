@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.3 - Stile, Guida e file non più persi per i limiti di output
+- Pagina Progetto riorganizzata: la chat con il Project Manager è ora subito sotto lo stato del progetto (non più in fondo dopo decine di task), con una barra di scorciatoie rapide sticky in alto (Chat, Proposte, Task, Comunicazioni, Attività).
+- Elenco task: nascosti di default completati/annullati (con contatore e pulsante per mostrarli), per trovare prima ciò che serve attenzione.
+- Nuova pagina **Guida**: tabella degli errori più comuni con la soluzione, cosa manca ancora nelle fasi successive, consigli per progetti più efficienti e di qualità.
+- Riquadri di spiegazione in linguaggio semplice ("Cos'è questo campo?") in Provider AI, Impostazioni e nel pannello Motore, per chi configura l'app senza conoscenze tecniche.
+- **Correzione**: se la risposta di un task resta troncata dal limite di output anche dopo le continuazioni automatiche, i file che l'agente aveva già scritto e chiuso correttamente prima dell'interruzione vengono ora salvati comunque nel workspace (prima andavano persi); il tentativo successivo viene avvisato di quali file sono già stati creati, così non li riscrive da capo.
+- Protocollo file per gli agenti: la modifica puntuale (`@@@ PATCH`, FIND/REPLACE) è ora indicata come metodo preferito rispetto alla riscrittura completa del file, con la possibilità di più coppie FIND/REPLACE in un solo blocco.
+
 ## 0.9.2 - Niente più cicli a vuoto sulle letture del workspace
 - Il protocollo dice all'agente che l'elenco dei file è già nel contesto, per non farglielo richiedere inutilmente.
 - Se l'agente chiede due volte di fila la stessa lettura (`@@@ LIST`/`@@@ READ`/`@@@ SEARCH`), il sistema lo riconosce e lo forza a scrivere il risultato al giro successivo invece di concedere altri giri di lettura a vuoto; lo stesso avviso forzato si applica anche all'ultimo giro disponibile in generale.

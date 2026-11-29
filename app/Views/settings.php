@@ -16,6 +16,7 @@
 
 <section class="block" aria-labelledby="nt-title" id="notif-block" hidden>
   <h2 id="nt-title">Avvisi e suoni</h2>
+  <div class="callout"><strong>A cosa serve questa sezione?</strong> Decide come l'app ti avvisa quando serve la tua approvazione o qualcosa è andato storto: un suono nel browser, una notifica del sistema operativo o un beep dal PC anche a pagina chiusa. Se non sai cosa scegliere, lascia tutto acceso: è il comportamento consigliato.</div>
   <p class="hint">Ricevi un avviso quando un piano o un risultato attende la tua approvazione e quando un task fallisce o si blocca. L'avviso si ripete finché non lo leggi o non lo risolvi.</p>
   <form id="nt-form" class="grid" novalidate>
     <label class="check-inline"><input type="checkbox" name="sound"> Suono nel browser (con una pagina dell'app aperta)</label>
@@ -38,12 +39,14 @@
 <div id="admin-only" hidden>
   <section class="block" aria-labelledby="env-title">
     <h2 id="env-title">Ambiente</h2>
+    <div class="callout"><strong>A chi serve questa sezione?</strong> Serve a capire perché qualcosa non funziona (es. "perché l'app non si avvia" o "perché i worker non partono"). Se qui vedi scritto "MANCANTE" o "no", segui l'indicazione accanto oppure mostra questa pagina a chi ti aiuta con l'installazione: non c'è nulla da modificare qui, è solo diagnostica.</div>
     <dl id="env" class="kv"></dl>
     <p id="env-hints" class="hint"></p>
   </section>
 
   <section class="block" aria-labelledby="log-title">
     <h2 id="log-title">Log di sistema</h2>
+    <p class="hint">Qui trovi la "scatola nera" dell'app: ogni errore mostrato a schermo riporta un codice (<code>ref</code>) che puoi cercare in questa tabella per vedere i dettagli tecnici.</p>
     <div class="row"><label class="inline">Livello minimo <select id="log-level"><option value="warning">Avvisi e peggio</option><option value="error">Errori</option><option value="info">Tutto (info)</option></select></label>
       <button type="button" id="log-refresh" class="secondary">Aggiorna</button>
       <a class="btn secondary" id="x-logs" href="#">Esporta CSV</a> <a class="btn secondary" id="x-logs-json" href="#">Esporta JSON</a></div>

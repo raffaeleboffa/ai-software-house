@@ -8,6 +8,7 @@ $nav = isset($nav) ? (string) $nav : '';
 $items = [
     ['dashboard', 'Panoramica', '/dashboard'], ['projects', 'Progetti', '/projects'], ['workspace', 'Workspace', '/files'], ['agents', 'Agenti', '/agents'],
     ['memory', 'Memoria', '/memory'], ['activity', 'Attività', '/activity'], ['providers', 'Provider AI', '/providers'], ['settings', 'Impostazioni', '/settings'],
+    ['help', 'Guida', '/help'],
 ];
 ?>
 <!doctype html>

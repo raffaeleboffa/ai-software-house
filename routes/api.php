@@ -29,6 +29,7 @@ return static function (Router $router): void {
     $router->get('/dashboard', [PageController::class, 'dashboard']);
     $router->get('/activity', [PageController::class, 'activity']);
     $router->get('/settings', [PageController::class, 'settings']);
+    $router->get('/help', [PageController::class, 'help']);
     $router->get('/files', [PageController::class, 'workspace']);
     $router->get('/projects', [PageController::class, 'projects']);
     $router->get('/projects/{id}', [PageController::class, 'project']);

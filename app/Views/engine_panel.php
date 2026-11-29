@@ -1,5 +1,6 @@
 <section class="block" aria-labelledby="eng-title">
   <h2 id="eng-title">Motore</h2>
+  <div class="callout"><strong>Cos'è un worker?</strong> È il "motore" che fa davvero lavorare gli agenti: senza almeno un worker attivo (o senza il motore nel browser), i task restano "Pronti" ma nessuno li esegue, anche se il piano è già approvato.</div>
   <p class="hint">I task vengono eseguiti da worker. Puoi avviarli in background (continuano anche se chiudi la pagina) oppure far girare il motore da questa pagina (si ferma quando la chiudi).</p>
   <p id="eng-status" class="hint" aria-live="polite">Caricamento…</p>
   <p id="eng-auto" class="hint"></p>

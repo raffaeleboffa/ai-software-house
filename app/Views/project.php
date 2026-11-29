@@ -4,6 +4,14 @@
 </header>
 <p id="page-error" class="error" role="alert" hidden></p>
 
+<nav class="quicknav" aria-label="Scorciatoie della pagina">
+  <a href="#chat-title">💬 Chat con il PM</a>
+  <a href="#prop-title">📋 Proposte</a>
+  <a href="#tasks-title">🗂️ Task</a>
+  <a href="#comm-title">🔔 Comunicazioni</a>
+  <a href="#ev-title">🕒 Attività</a>
+</nav>
+
 <section class="block" aria-labelledby="state-title">
   <h2 id="state-title">Stato</h2>
   <div id="p-stats" class="stats"></div>
@@ -13,8 +21,29 @@
 
 <?= \App\Core\View::render('engine_panel') ?>
 
+<section class="block" aria-labelledby="chat-title">
+  <h2 id="chat-title">Conversazione con il Project Manager</h2>
+  <p class="hint">Il PM risponde alle tue domande ma non modifica il piano da qui. Le tue note vengono passate agli agenti nei task successivi.</p>
+  <ul id="chat" class="checks"></ul>
+  <form id="chat-form" class="row" novalidate>
+    <input name="message" id="chat-input" maxlength="5000" placeholder="Scrivi al Project Manager" aria-label="Messaggio" class="grow">
+    <button type="submit" class="primary flat" id="chat-btn">Invia</button>
+    <button type="button" class="secondary" id="change-btn">Chiedi modifiche al PM</button>
+  </form>
+</section>
+
+<section class="block" aria-labelledby="prop-title">
+  <h2 id="prop-title">Proposte del Project Manager</h2>
+  <p class="hint">Descrivi nella chat cosa non va o cosa vuoi migliorare e premi «Chiedi modifiche al PM»: propone i task necessari, anche a progetto concluso. Nessun task parte finché non approvi la proposta.</p>
+  <div id="proposals"></div>
+</section>
+
 <section class="block" aria-labelledby="tasks-title">
   <h2 id="tasks-title">Task</h2>
+  <div class="row mb">
+    <button type="button" id="task-filter-toggle" class="secondary small">Mostra anche completati e annullati</button>
+    <span id="task-filter-info" class="hint"></span>
+  </div>
   <div class="tablewrap"><table id="tasks"><thead><tr><th>#</th><th>Task</th><th>Agente</th><th>Stato</th><th>Dipende da</th><th>Tent.</th><th></th></tr></thead><tbody></tbody></table></div>
   <details class="more"><summary>Aggiungi un task a mano (anche a progetto concluso: lo riapre)</summary>
     <form id="task-form" class="grid" novalidate>
@@ -43,23 +72,6 @@
   <pre id="td-result" class="result"></pre>
   <h3>Tentativi e registro</h3>
   <ul id="td-log" class="checks"></ul>
-</section>
-
-<section class="block" aria-labelledby="chat-title">
-  <h2 id="chat-title">Conversazione con il Project Manager</h2>
-  <p class="hint">Il PM risponde alle tue domande ma non modifica il piano da qui. Le tue note vengono passate agli agenti nei task successivi.</p>
-  <ul id="chat" class="checks"></ul>
-  <form id="chat-form" class="row" novalidate>
-    <input name="message" id="chat-input" maxlength="5000" placeholder="Scrivi al Project Manager" aria-label="Messaggio" class="grow">
-    <button type="submit" class="primary flat" id="chat-btn">Invia</button>
-    <button type="button" class="secondary" id="change-btn">Chiedi modifiche al PM</button>
-  </form>
-</section>
-
-<section class="block" aria-labelledby="prop-title">
-  <h2 id="prop-title">Proposte del Project Manager</h2>
-  <p class="hint">Descrivi nella chat cosa non va o cosa vuoi migliorare e premi «Chiedi modifiche al PM»: propone i task necessari, anche a progetto concluso. Nessun task parte finché non approvi la proposta.</p>
-  <div id="proposals"></div>
 </section>
 
 <section class="block" aria-labelledby="comm-title">

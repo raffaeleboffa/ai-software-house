@@ -7,6 +7,7 @@
   var STATUS = { PLANNING: 'In pianificazione', AWAITING_APPROVAL: 'Attende approvazione', RUNNING: 'In esecuzione', PAUSED: 'In pausa', COMPLETED: 'Completato', CANCELLED: 'Annullato' };
   var TSTATUS = { PENDING: 'In attesa', READY: 'Pronto', QUEUED: 'In coda', RUNNING: 'In corso', WAITING: 'In attesa input', BLOCKED: 'Bloccato', REVIEW: 'Da approvare', FAILED: 'Fallito', CANCELLED: 'Annullato', COMPLETED: 'Completato' };
   var openTask = null, lastEvent = 0, lastMsg = 0, busy = false, polls = 0, isAdmin = false;
+  var allTasks = [], hideDone = true; // di default i task completati/annullati sono nascosti: con molti task si trova prima la chat e cio' che serve attenzione
 
   function el(tag, text, cls) { var n = document.createElement(tag); if (text !== undefined && text !== null) { n.textContent = text; } if (cls) { n.className = cls; } return n; }
   function showError(id, msg) { var b = $(id); b.textContent = msg || ''; b.hidden = !msg; }
@@ -55,9 +56,10 @@
   }
 
   function renderTasks(tasks) {
+    allTasks = tasks;
+    var visible = hideDone ? tasks.filter(function (t) { return t.status !== 'COMPLETED' && t.status !== 'CANCELLED'; }) : tasks;
     var tb = $('tasks').tBodies[0]; tb.textContent = '';
-    var sel = $('t-agent');
-    tasks.forEach(function (t) {
+    visible.forEach(function (t) {
       var tr = document.createElement('tr');
       tr.appendChild(el('td', '#' + t.number));
       var tdT = el('td', null, 'mid'); tdT.appendChild(el('strong', t.title)); tdT.appendChild(el('small', (PHASE[t.phase] || t.phase) + ' · priorità ' + t.priority + (t.needs_approval ? ' · richiede approvazione' : ''), 'block-small'));
@@ -70,8 +72,12 @@
       var tdB = document.createElement('td'); tdB.appendChild(btn('Apri', function () { openTask = t.id; showTask(t.id, false); })); tr.appendChild(tdB);
       tb.appendChild(tr);
     });
-    if (!tb.children.length) { var r0 = document.createElement('tr'); var c0 = el('td', 'Nessun task.'); c0.colSpan = 7; r0.appendChild(c0); tb.appendChild(r0); }
+    if (!tb.children.length) { var r0 = document.createElement('tr'); var c0 = el('td', tasks.length ? 'Nessun task con questo filtro.' : 'Nessun task.'); c0.colSpan = 7; r0.appendChild(c0); tb.appendChild(r0); }
+    var hidden = tasks.length - visible.length;
+    $('task-filter-info').textContent = hidden > 0 ? hidden + (hidden === 1 ? ' task nascosto (completato/annullato).' : ' task nascosti (completati/annullati).') : '';
+    $('task-filter-toggle').textContent = hideDone ? 'Mostra anche completati e annullati' : 'Nascondi completati e annullati';
   }
+  $('task-filter-toggle').addEventListener('click', function () { hideDone = !hideDone; renderTasks(allTasks); });
 
   function showTask(id, silent) {
     return A.api('/api/tasks/' + id).then(function (d) {

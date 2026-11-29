@@ -244,3 +244,30 @@ fieldset.modes { display: grid; gap: 0.5rem; margin-bottom: 1.25rem; }
 .diff { margin: 0.6rem 0 0; padding: 0; max-height: 30rem; overflow: auto; border: 1px solid var(--line); border-radius: 4px; background: var(--bg); font: 0.85rem/1.5 Consolas, "Cascadia Mono", monospace; }
 .diff span { display: block; white-space: pre; padding: 0 0.6rem; } .diff .add { background: rgba(23, 113, 63, 0.18); } .diff .del { background: rgba(165, 42, 34, 0.18); } .diff .skip { color: var(--muted); text-align: center; }
 @media (max-width: 60rem) { .ws { grid-template-columns: 1fr; } .ws-side { position: static; max-height: none; } }
+
+/* ===== 0.9.3: rifinitura visiva generale ===== */
+.block { box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05); transition: box-shadow 0.15s ease; }
+.block:hover { box-shadow: 0 3px 14px rgba(0, 0, 0, 0.07); }
+button, .btn { transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.05s ease, box-shadow 0.15s ease; }
+button:not(:disabled):active, .btn:active { transform: translateY(1px); }
+.navlink, .linkbtn { transition: background-color 0.15s ease, color 0.15s ease; }
+h2 { letter-spacing: -0.01em; }
+
+/* Scorciatoie rapide (es. pagina progetto, per arrivare subito alla chat anche con tanti task) */
+.quicknav { position: sticky; top: 3.5rem; z-index: 4; display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 0.4rem 0.6rem; margin: 0 0 1.25rem; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06); }
+.quicknav a { color: var(--ink); text-decoration: none; font-size: 0.85rem; font-weight: 600; padding: 0.35rem 0.75rem; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; }
+.quicknav a:hover, .quicknav a:focus-visible { background: var(--bg); border-color: var(--line); }
+@media (max-width: 40rem) { .quicknav { position: static; overflow-x: auto; flex-wrap: nowrap; } }
+
+/* Riquadri "spiegazione in parole semplici" per chi configura senza essere esperto */
+.callout { background: var(--bg); border: 1px dashed var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: 0.85rem 1.1rem; margin: 0 0 1.1rem; font-size: 0.9rem; }
+.callout strong { display: block; margin-bottom: 0.25rem; color: var(--ink); }
+.callout.warn { border-left-color: var(--warn); }
+
+/* Pagina Guida: tabella errori e liste di consigli */
+.tip-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
+.tip-card { border: 1px solid var(--line); border-radius: 6px; padding: 0.9rem 1rem; }
+.tip-card h3 { margin-top: 0; }
+.roadmap-group { margin-bottom: 1.25rem; }
+.roadmap-group h3 { margin-bottom: 0.4rem; }

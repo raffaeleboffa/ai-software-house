@@ -22,8 +22,8 @@ final class AgentWorkspace
         $can = static fn(string $p): bool => in_array($p, $perms, true);
         $t = "## Workspace del progetto (file reali)\nLavori sui file del progetto con comandi scritti all'inizio di una riga (la riga deve iniziare esattamente con `@@@ `):\n";
         if ($can('workspace.write')) {
-            $t .= "\nCreare o sostituire un file (contenuto COMPLETO):\n@@@ FILE percorso/relativo.php\n...contenuto completo del file...\n@@@ END\n"
-                . "\nModificare un file esistente (preferibile per cambiamenti piccoli):\n@@@ PATCH percorso/relativo.php\n@@@ FIND\ntesto esatto da sostituire (deve comparire UNA sola volta nel file)\n@@@ REPLACE\nnuovo testo\n@@@ END\n";
+            $t .= "\nModificare un file ESISTENTE (metodo PREFERITO: usalo sempre che il cambiamento non riguardi quasi tutto il file, perche' e' piu' veloce, consuma meno token e sbaglia meno):\n@@@ PATCH percorso/relativo.php\n@@@ FIND\ntesto esatto da sostituire (deve comparire UNA sola volta nel file)\n@@@ REPLACE\nnuovo testo\n@@@ END\n(in un unico blocco PATCH puoi mettere piu' coppie FIND/REPLACE, una dopo l'altra, per modificare piu' punti dello stesso file in una volta sola)\n"
+                . "\nCreare un file NUOVO, oppure riscriverne uno quasi per intero (contenuto COMPLETO; usalo SOLO quando la PATCH non basta):\n@@@ FILE percorso/relativo.php\n...contenuto completo del file...\n@@@ END\n";
         }
         if ($can('workspace.delete')) {
             $t .= "\nEliminare un file: `@@@ DELETE percorso` (azione distruttiva: usala solo se serve davvero).\n";
@@ -43,7 +43,8 @@ final class AgentWorkspace
             . "- Contenuto sempre COMPLETO: niente segnaposto tipo \"// ... resto del codice\" (il file verrebbe rifiutato).\n"
             . "- I file PHP e JSON vengono controllati prima di essere salvati: un errore di sintassi fa rifiutare TUTTE le tue modifiche e dovrai rifarle.\n"
             . "- Una PATCH con testo ambiguo o non trovato viene rifiutata: includi abbastanza righe di contesto.\n"
-            . "- Scrivi solo i file necessari al tuo task. Fuori dai blocchi puoi aggiungere una breve spiegazione: il codice NON va ripetuto nel testo.\n";
+            . "- Scrivi solo i file necessari al tuo task. Fuori dai blocchi puoi aggiungere una breve spiegazione: il codice NON va ripetuto nel testo.\n"
+            . "- Se la tua risposta rischia di essere lunga, chiudi SEMPRE ogni blocco file con \"@@@ END\" non appena hai finito quel singolo file: cosi', anche se la risposta viene interrotta dal limite di output, i file gia' chiusi vengono salvati comunque e non li devi riscrivere.\n";
         return $t;
     }
 
